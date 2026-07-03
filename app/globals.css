@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /*
+   * Linear-inspired near-black dark theme. Applied to :root so it is the
+   * default and propagates through every shadcn/Radix component that reads
+   * these tokens. .dark mirrors the same values.
+   */
+  :root,
+  .dark {
+    --background: 240 6% 4%; /* #0A0A0B near-black */
+    --foreground: 240 6% 93%; /* #EDEDEF off-white */
+    --card: 240 6% 6%;
+    --card-foreground: 240 6% 93%;
+    --popover: 240 6% 6%;
+    --popover-foreground: 240 6% 93%;
+    --primary: 234 56% 60%; /* indigo/violet accent (#5E6AD2-ish) */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 12%;
+    --secondary-foreground: 240 6% 93%;
+    --muted: 240 5% 12%;
+    --muted-foreground: 219 6% 57%; /* #8A8F98 muted gray */
+    --accent: 240 5% 14%;
+    --accent-foreground: 240 6% 93%;
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 5% 14%;
+    --input: 240 5% 14%;
+    --ring: 234 56% 60%;
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
