@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import Analytics from "@/models/Analytics";
 import type { DeviceType } from "@/types";
@@ -18,8 +19,16 @@ function detectDevice(userAgent: string): DeviceType {
  * Records a single portfolio visit using request headers. Failures are
  * swallowed so a tracking error never breaks the public page render.
  */
-export async function recordVisit(portfolioId: string): Promise<void> {
+export async function recordVisit(
+  portfolioId: string,
+  userId: string
+): Promise<void> {
   try {
+    const session = await auth();
+    if (session?.user?.id === userId) {
+      return;
+    }
+
     const headerList = headers();
     const userAgent = headerList.get("user-agent") ?? "";
     const forwarded = headerList.get("x-forwarded-for") ?? "";
@@ -27,6 +36,17 @@ export async function recordVisit(portfolioId: string): Promise<void> {
     const referrer = headerList.get("referer") ?? "";
 
     await connectToDatabase();
+
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const recentVisit = await Analytics.findOne({
+      portfolioId,
+      visitorIp,
+      visitedAt: { $gte: twentyFourHoursAgo },
+    });
+    if (recentVisit) {
+      return;
+    }
+
     await Analytics.create({
       portfolioId,
       visitorIp,

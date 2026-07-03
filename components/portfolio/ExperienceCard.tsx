@@ -7,71 +7,41 @@ interface ExperienceCardProps {
   variant: TemplateId;
 }
 
-const themes: Record<
-  TemplateId,
-  { dot: string; line: string; title: string; company: string; meta: string; desc: string }
-> = {
-  minimal: {
-    dot: "bg-primary",
-    line: "bg-border",
-    title: "text-foreground",
-    company: "text-primary",
-    meta: "text-muted-foreground",
-    desc: "text-muted-foreground",
-  },
-  darkpro: {
-    dot: "bg-emerald-400",
-    line: "bg-emerald-500/30",
-    title: "text-white",
-    company: "text-emerald-400",
-    meta: "text-gray-500",
-    desc: "text-gray-400",
-  },
-  gradient: {
-    dot: "bg-gradient-to-r from-purple-500 to-blue-500",
-    line: "bg-purple-200",
-    title: "text-purple-900",
-    company: "text-blue-600",
-    meta: "text-gray-500",
-    desc: "text-gray-600",
-  },
+const monoVariants: Partial<Record<TemplateId, boolean>> = {
+  darkpro: true,
+  timeline: true,
 };
 
 export default function ExperienceCard({
   experience,
   variant,
 }: ExperienceCardProps): React.JSX.Element {
-  const theme = themes[variant];
+  const isMono = monoVariants[variant] ?? false;
   const Icon = experience.type === "education" ? GraduationCap : Briefcase;
 
   return (
-    <div className="relative flex gap-4 pb-8 last:pb-0">
+    <div className={cn("relative flex gap-4 pb-8 last:pb-0", isMono && "font-mono")}>
       <div className="flex flex-col items-center">
-        <span
-          className={cn(
-            "flex h-9 w-9 items-center justify-center rounded-full text-white",
-            theme.dot
-          )}
-        >
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--df-accent)] text-[var(--df-bg)]">
           <Icon className="h-4 w-4" />
         </span>
-        <span className={cn("mt-1 w-px flex-1", theme.line)} />
+        <span className="mt-1 w-px flex-1 bg-[color:var(--df-accent)]/30" />
       </div>
 
       <div className="flex-1 pb-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className={cn("text-base font-bold", theme.title)}>
+          <h3 className="text-base font-bold text-[var(--df-text)]">
             {experience.title}
           </h3>
-          <span className={cn("text-xs", theme.meta)}>
+          <span className="text-xs text-[var(--df-muted)]">
             {experience.duration}
           </span>
         </div>
-        <p className={cn("text-sm font-medium", theme.company)}>
+        <p className="text-sm font-medium text-[var(--df-accent)]">
           {experience.company}
         </p>
         {experience.description ? (
-          <p className={cn("mt-1 text-sm", theme.desc)}>
+          <p className="mt-1 text-sm text-[var(--df-muted)]">
             {experience.description}
           </p>
         ) : null}

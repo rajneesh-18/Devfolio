@@ -2,23 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import type { TemplateId } from "@/types";
-
-const THEME_COLORS: Record<TemplateId, number> = {
-  minimal: 0x94a3b8,
-  darkpro: 0x34d399,
-  gradient: 0xffffff,
-};
+import { hexToThreeColor } from "@/lib/colorPalettes";
 
 /**
- * A subtle, theme-aware particle field rendered behind a portfolio hero.
- * Colors adapt to the active template. Client-only and fully disposed on
- * unmount; respects prefers-reduced-motion.
+ * A subtle particle field rendered behind a portfolio hero.
+ * Uses the active palette accent color when provided.
  */
 export default function PortfolioBackgroundFX({
-  variant,
+  accentColor = "#6366f1",
 }: {
-  variant: TemplateId;
+  accentColor?: string;
 }): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -55,10 +48,10 @@ export default function PortfolioBackgroundFX({
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
 
     const material = new THREE.PointsMaterial({
-      color: THEME_COLORS[variant],
+      color: hexToThreeColor(accentColor),
       size: 0.22,
       transparent: true,
-      opacity: variant === "minimal" ? 0.5 : 0.75,
+      opacity: 0.65,
     });
     const points = new THREE.Points(geometry, material);
     scene.add(points);
@@ -108,7 +101,7 @@ export default function PortfolioBackgroundFX({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [variant]);
+  }, [accentColor]);
 
   return (
     <div

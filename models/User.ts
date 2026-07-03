@@ -20,6 +20,7 @@ export interface IUser {
     name: string;
     category: SkillCategory;
     level: SkillLevel;
+    order: number;
   }>;
   createdAt: Date;
   updatedAt: Date;
@@ -38,6 +39,7 @@ const SkillSchema = new Schema(
       enum: ["Beginner", "Intermediate", "Expert"],
       required: true,
     },
+    order: { type: Number, default: 0 },
   },
   { _id: false }
 );

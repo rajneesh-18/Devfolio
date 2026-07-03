@@ -8,47 +8,25 @@ interface ProjectCardProps {
   variant: TemplateId;
 }
 
-const themes: Record<
-  TemplateId,
-  { card: string; title: string; desc: string; tag: string; link: string }
-> = {
-  minimal: {
-    card: "border bg-card hover:shadow-md",
-    title: "text-foreground",
-    desc: "text-muted-foreground",
-    tag: "bg-muted text-foreground",
-    link: "text-primary hover:underline",
-  },
-  darkpro: {
-    card: "border border-emerald-500/20 bg-[#141414] hover:border-emerald-500/50",
-    title: "text-emerald-400",
-    desc: "text-gray-400",
-    tag: "bg-emerald-500/10 text-emerald-300",
-    link: "text-emerald-400 hover:text-emerald-300",
-  },
-  gradient: {
-    card: "border border-purple-200 bg-white hover:shadow-lg hover:shadow-purple-200/50",
-    title: "text-purple-800",
-    desc: "text-gray-600",
-    tag: "bg-gradient-to-r from-purple-100 to-blue-100 text-purple-700",
-    link: "text-blue-600 hover:text-purple-600",
-  },
+const monoVariants: Partial<Record<TemplateId, boolean>> = {
+  darkpro: true,
+  timeline: true,
 };
 
 export default function ProjectCard({
   project,
   variant,
 }: ProjectCardProps): React.JSX.Element {
-  const theme = themes[variant];
+  const isMono = monoVariants[variant] ?? false;
 
   return (
     <article
       className={cn(
-        "flex flex-col overflow-hidden rounded-xl transition-all",
-        theme.card
+        "flex flex-col overflow-hidden rounded-xl border border-[color:var(--df-accent)]/20 bg-[var(--df-surface)] transition-all hover:border-[color:var(--df-accent)]/40",
+        isMono && "font-mono"
       )}
     >
-      <div className="relative aspect-video w-full bg-muted">
+      <div className="relative aspect-video w-full bg-[var(--df-bg)]">
         {project.thumbnail ? (
           <Image
             src={project.thumbnail}
@@ -58,22 +36,22 @@ export default function ProjectCard({
             className="object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-4xl font-bold text-muted-foreground/40">
+          <div className="flex h-full w-full items-center justify-center text-4xl font-bold text-[var(--df-muted)]/40">
             {project.title.charAt(0).toUpperCase()}
           </div>
         )}
         {project.featured ? (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-yellow-400 px-2 py-0.5 text-xs font-semibold text-yellow-950">
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-[var(--df-accent)] px-2 py-0.5 text-xs font-semibold text-[var(--df-bg)]">
             <Star className="h-3 w-3 fill-current" /> Featured
           </span>
         ) : null}
       </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className={cn("text-lg font-bold", theme.title)}>
+        <h3 className="text-lg font-bold text-[var(--df-text)]">
           {project.title}
         </h3>
-        <p className={cn("mt-2 flex-1 text-sm", theme.desc)}>
+        <p className="mt-2 flex-1 text-sm text-[var(--df-muted)]">
           {project.description}
         </p>
 
@@ -82,10 +60,7 @@ export default function ProjectCard({
             {project.techStack.map((tech) => (
               <span
                 key={tech}
-                className={cn(
-                  "rounded-full px-2.5 py-0.5 text-xs font-medium",
-                  theme.tag
-                )}
+                className="rounded-full bg-[color:var(--df-accent)]/10 px-2.5 py-0.5 text-xs font-medium text-[var(--df-accent)]"
               >
                 {tech}
               </span>
@@ -99,7 +74,7 @@ export default function ProjectCard({
               href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn("inline-flex items-center gap-1", theme.link)}
+              className="inline-flex items-center gap-1 text-[var(--df-accent)] hover:text-[var(--df-accent-secondary)]"
             >
               <Github className="h-4 w-4" /> Code
             </a>
@@ -109,7 +84,7 @@ export default function ProjectCard({
               href={project.liveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn("inline-flex items-center gap-1", theme.link)}
+              className="inline-flex items-center gap-1 text-[var(--df-accent)] hover:text-[var(--df-accent-secondary)]"
             >
               <ExternalLink className="h-4 w-4" /> Live
             </a>

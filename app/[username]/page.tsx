@@ -3,24 +3,10 @@ import type { Metadata } from "next";
 import { FileDown } from "lucide-react";
 import { getPublicPortfolio } from "@/lib/data";
 import { recordVisit } from "@/lib/tracking";
-import MinimalTemplate from "@/components/portfolio/templates/MinimalTemplate";
-import DarkProTemplate from "@/components/portfolio/templates/DarkProTemplate";
-import GradientTemplate from "@/components/portfolio/templates/GradientTemplate";
-import type { PublicPortfolio } from "@/types";
+import { TEMPLATE_REGISTRY } from "@/components/portfolio/templateRegistry";
 
 interface PageProps {
   params: { username: string };
-}
-
-function renderTemplate(data: PublicPortfolio): React.JSX.Element {
-  switch (data.portfolio.templateId) {
-    case "darkpro":
-      return <DarkProTemplate data={data} />;
-    case "gradient":
-      return <GradientTemplate data={data} />;
-    default:
-      return <MinimalTemplate data={data} />;
-  }
 }
 
 export async function generateMetadata({
@@ -61,11 +47,14 @@ export default async function PublicPortfolioPage({
     notFound();
   }
 
-  await recordVisit(data.portfolio.id);
+  await recordVisit(data.portfolio.id, data.portfolio.userId);
+
+  const Template =
+    TEMPLATE_REGISTRY[data.portfolio.templateId] ?? TEMPLATE_REGISTRY.minimal;
 
   return (
     <div className="relative">
-      {renderTemplate(data)}
+      <Template data={data} />
       <a
         href={`/api/resume/${data.user.username}`}
         className="fixed bottom-6 right-6 z-50 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-lg transition-transform hover:scale-105"

@@ -3,6 +3,7 @@ import ProjectCard from "@/components/portfolio/ProjectCard";
 import SkillBadge from "@/components/portfolio/SkillBadge";
 import ExperienceCard from "@/components/portfolio/ExperienceCard";
 import PortfolioBackgroundFX from "@/components/portfolio/PortfolioBackgroundFX";
+import { getColorPalette, paletteToCssVars } from "@/lib/colorPalettes";
 import type { PublicPortfolio, SkillCategory } from "@/types";
 
 const CATEGORIES: SkillCategory[] = ["Frontend", "Backend", "Tools"];
@@ -14,13 +15,17 @@ export default function MinimalTemplate({
 }): React.JSX.Element {
   const { user, portfolio, projects, experience } = data;
   const { sections } = portfolio;
+  const palette = getColorPalette(portfolio.colorScheme);
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div
+      className="min-h-screen bg-[var(--df-bg)] text-[var(--df-text)]"
+      style={paletteToCssVars(palette)}
+    >
       <div className="container max-w-5xl py-16">
         {sections.showHero ? (
-          <section className="relative mb-20 overflow-hidden rounded-3xl border bg-slate-50 py-16">
-            <PortfolioBackgroundFX variant="minimal" />
+          <section className="relative mb-20 overflow-hidden rounded-3xl border border-[color:var(--df-accent)]/15 bg-[var(--df-surface)] py-16">
+            <PortfolioBackgroundFX accentColor={palette.accent} />
             <div className="relative z-10">
               <HeroSection user={user} variant="minimal" />
             </div>
@@ -29,7 +34,7 @@ export default function MinimalTemplate({
 
         {sections.showSkills && user.skills.length > 0 ? (
           <section className="mb-20">
-            <h2 className="mb-8 text-center text-2xl font-bold tracking-tight">
+            <h2 className="mb-8 text-center text-2xl font-bold tracking-tight text-[var(--df-text)]">
               Skills
             </h2>
             <div className="space-y-8">
@@ -42,7 +47,7 @@ export default function MinimalTemplate({
                 }
                 return (
                   <div key={category}>
-                    <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                    <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-[var(--df-muted)]">
                       {category}
                     </h3>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
@@ -63,7 +68,7 @@ export default function MinimalTemplate({
 
         {sections.showProjects && projects.length > 0 ? (
           <section className="mb-20">
-            <h2 className="mb-8 text-center text-2xl font-bold tracking-tight">
+            <h2 className="mb-8 text-center text-2xl font-bold tracking-tight text-[var(--df-text)]">
               Projects
             </h2>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -80,7 +85,7 @@ export default function MinimalTemplate({
 
         {sections.showExperience && experience.length > 0 ? (
           <section className="mb-20">
-            <h2 className="mb-8 text-center text-2xl font-bold tracking-tight">
+            <h2 className="mb-8 text-center text-2xl font-bold tracking-tight text-[var(--df-text)]">
               Experience &amp; Education
             </h2>
             <div className="mx-auto max-w-2xl">
@@ -97,12 +102,12 @@ export default function MinimalTemplate({
 
         {sections.showContact ? (
           <section className="text-center">
-            <h2 className="mb-4 text-2xl font-bold tracking-tight">
+            <h2 className="mb-4 text-2xl font-bold tracking-tight text-[var(--df-text)]">
               Get in touch
             </h2>
             <a
               href={`mailto:${user.email}`}
-              className="text-lg text-slate-900 underline underline-offset-4 hover:text-slate-600"
+              className="text-lg text-[var(--df-accent)] underline underline-offset-4 hover:text-[var(--df-accent-secondary)]"
             >
               {user.email}
             </a>

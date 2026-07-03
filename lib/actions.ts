@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth";
+import { auth, signOut } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
+import { isValidUrl } from "@/lib/validation";
 import User from "@/models/User";
 import Portfolio from "@/models/Portfolio";
 import Project from "@/models/Project";
 import Experience from "@/models/Experience";
+import ContactMessage from "@/models/ContactMessage";
 import type {
   ActionResult,
   ExperienceType,
@@ -14,6 +16,10 @@ import type {
   SkillLevel,
   TemplateId,
 } from "@/types";
+
+export async function signOutAction(): Promise<void> {
+  await signOut({ redirectTo: "/" });
+}
 
 async function requireUserId(): Promise<string> {
   const session = await auth();
@@ -48,16 +54,35 @@ export async function updateProfile(
       return { success: false, message: "That username is already taken." };
     }
 
+    const github = toStringField(formData.get("github"));
+    const linkedin = toStringField(formData.get("linkedin"));
+    const twitter = toStringField(formData.get("twitter"));
+    const website = toStringField(formData.get("website"));
+
+    if (!isValidUrl(github)) {
+      return { success: false, message: "GitHub URL is not valid." };
+    }
+    if (!isValidUrl(linkedin)) {
+      return { success: false, message: "LinkedIn URL is not valid." };
+    }
+    if (!isValidUrl(twitter)) {
+      return { success: false, message: "Twitter URL is not valid." };
+    }
+    if (!isValidUrl(website)) {
+      return { success: false, message: "Website URL is not valid." };
+    }
+
     await User.findByIdAndUpdate(userId, {
       name: toStringField(formData.get("name")),
       username,
+      avatar: toStringField(formData.get("avatar")),
       bio: toStringField(formData.get("bio")),
       location: toStringField(formData.get("location")),
       socialLinks: {
-        github: toStringField(formData.get("github")),
-        linkedin: toStringField(formData.get("linkedin")),
-        twitter: toStringField(formData.get("twitter")),
-        website: toStringField(formData.get("website")),
+        github,
+        linkedin,
+        twitter,
+        website,
       },
     });
 
@@ -118,9 +143,27 @@ export async function togglePublish(): Promise<ActionResult<boolean>> {
 
     const portfolio = await Portfolio.findOne({ userId });
     if (!portfolio) {
+      const projectCount = await Project.countDocuments({ userId });
+      if (projectCount === 0) {
+        return {
+          success: false,
+          message: "Add at least one project before publishing.",
+        };
+      }
+
       await Portfolio.create({ userId, isPublished: true });
       revalidatePath("/dashboard");
       return { success: true, message: "Portfolio published.", data: true };
+    }
+
+    if (!portfolio.isPublished) {
+      const projectCount = await Project.countDocuments({ userId });
+      if (projectCount === 0) {
+        return {
+          success: false,
+          message: "Add at least one project before publishing.",
+        };
+      }
     }
 
     portfolio.isPublished = !portfolio.isPublished;
@@ -160,6 +203,15 @@ export async function createProject(
       .split(",")
       .map((tech) => tech.trim())
       .filter(Boolean);
+    const githubUrl = toStringField(formData.get("githubUrl"));
+    const liveUrl = toStringField(formData.get("liveUrl"));
+
+    if (!isValidUrl(githubUrl)) {
+      return { success: false, message: "GitHub URL is not valid." };
+    }
+    if (!isValidUrl(liveUrl)) {
+      return { success: false, message: "Live URL is not valid." };
+    }
 
     await Project.create({
       userId,
@@ -167,8 +219,8 @@ export async function createProject(
       description: toStringField(formData.get("description")),
       thumbnail: toStringField(formData.get("thumbnail")),
       techStack,
-      liveUrl: toStringField(formData.get("liveUrl")),
-      githubUrl: toStringField(formData.get("githubUrl")),
+      liveUrl,
+      githubUrl,
       featured: formData.get("featured") === "on",
       order: count,
     });
@@ -195,6 +247,15 @@ export async function updateProject(
       .split(",")
       .map((tech) => tech.trim())
       .filter(Boolean);
+    const githubUrl = toStringField(formData.get("githubUrl"));
+    const liveUrl = toStringField(formData.get("liveUrl"));
+
+    if (!isValidUrl(githubUrl)) {
+      return { success: false, message: "GitHub URL is not valid." };
+    }
+    if (!isValidUrl(liveUrl)) {
+      return { success: false, message: "Live URL is not valid." };
+    }
 
     const result = await Project.findOneAndUpdate(
       { _id: projectId, userId },
@@ -203,8 +264,8 @@ export async function updateProject(
         description: toStringField(formData.get("description")),
         thumbnail: toStringField(formData.get("thumbnail")),
         techStack,
-        liveUrl: toStringField(formData.get("liveUrl")),
-        githubUrl: toStringField(formData.get("githubUrl")),
+        liveUrl,
+        githubUrl,
         featured: formData.get("featured") === "on",
       }
     );
@@ -298,8 +359,11 @@ export async function addSkill(formData: FormData): Promise<ActionResult> {
       return { success: false, message: "Skill name is required." };
     }
 
+    const user = await User.findById(userId);
+    const order = user?.skills.length ?? 0;
+
     await User.findByIdAndUpdate(userId, {
-      $push: { skills: { name, category, level } },
+      $push: { skills: { name, category, level, order } },
     });
 
     revalidatePath("/skills");
@@ -323,6 +387,94 @@ export async function deleteSkill(name: string): Promise<ActionResult> {
     return {
       success: false,
       message: error instanceof Error ? error.message : "Failed to remove skill.",
+    };
+  }
+}
+
+export async function updateSkill(
+  originalName: string,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    const userId = await requireUserId();
+    await connectToDatabase();
+
+    const name = toStringField(formData.get("name"));
+    const category = toStringField(formData.get("category")) as SkillCategory;
+    const level = toStringField(formData.get("level")) as SkillLevel;
+
+    if (!name) {
+      return { success: false, message: "Skill name is required." };
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return { success: false, message: "User not found." };
+    }
+
+    const skillIndex = user.skills.findIndex(
+      (skill) => skill.name === originalName
+    );
+    if (skillIndex === -1) {
+      return { success: false, message: "Skill not found." };
+    }
+
+    if (
+      name !== originalName &&
+      user.skills.some((skill) => skill.name === name)
+    ) {
+      return {
+        success: false,
+        message: "A skill with that name already exists.",
+      };
+    }
+
+    user.skills[skillIndex] = {
+      name,
+      category,
+      level,
+      order: user.skills[skillIndex].order ?? skillIndex,
+    };
+    await user.save();
+
+    revalidatePath("/skills");
+    return { success: true, message: "Skill updated." };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to update skill.",
+    };
+  }
+}
+
+export async function reorderSkills(
+  orderedNames: string[]
+): Promise<ActionResult> {
+  try {
+    const userId = await requireUserId();
+    await connectToDatabase();
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return { success: false, message: "User not found." };
+    }
+
+    await Promise.all(
+      orderedNames.map((name, index) => {
+        const skill = user.skills.find((item) => item.name === name);
+        if (skill) {
+          skill.order = index;
+        }
+      })
+    );
+
+    await user.save();
+    revalidatePath("/skills");
+    return { success: true, message: "Order updated." };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to reorder skills.",
     };
   }
 }
@@ -376,6 +528,111 @@ export async function deleteExperience(
     return {
       success: false,
       message: error instanceof Error ? error.message : "Failed to remove entry.",
+    };
+  }
+}
+
+export async function updateExperience(
+  experienceId: string,
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    const userId = await requireUserId();
+    await connectToDatabase();
+
+    const title = toStringField(formData.get("title"));
+    const company = toStringField(formData.get("company"));
+    const type = toStringField(formData.get("type")) as ExperienceType;
+
+    if (!title || !company) {
+      return { success: false, message: "Title and company are required." };
+    }
+
+    const result = await Experience.findOneAndUpdate(
+      { _id: experienceId, userId },
+      {
+        title,
+        company,
+        type: type === "education" ? "education" : "work",
+        duration: toStringField(formData.get("duration")),
+        description: toStringField(formData.get("description")),
+      }
+    );
+
+    if (!result) {
+      return { success: false, message: "Entry not found." };
+    }
+
+    revalidatePath("/experience");
+    return { success: true, message: "Entry updated." };
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to update entry.",
+    };
+  }
+}
+
+export async function reorderExperience(
+  orderedIds: string[]
+): Promise<ActionResult> {
+  try {
+    const userId = await requireUserId();
+    await connectToDatabase();
+
+    await Promise.all(
+      orderedIds.map((id, index) =>
+        Experience.updateOne({ _id: id, userId }, { order: index })
+      )
+    );
+
+    revalidatePath("/experience");
+    return { success: true, message: "Order updated." };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Failed to reorder experience.",
+    };
+  }
+}
+
+export async function submitContactMessage(
+  formData: FormData
+): Promise<ActionResult> {
+  try {
+    await connectToDatabase();
+
+    const name = toStringField(formData.get("name"));
+    if (!name) {
+      return { success: false, message: "Name is required." };
+    }
+
+    const email = toStringField(formData.get("email"));
+    if (!email) {
+      return { success: false, message: "Email is required." };
+    }
+
+    const message = toStringField(formData.get("message"));
+    if (!message) {
+      return { success: false, message: "Message is required." };
+    }
+
+    await ContactMessage.create({
+      name,
+      email: email.toLowerCase(),
+      message,
+    });
+
+    return {
+      success: true,
+      message: "Thanks for reaching out. We'll get back to you soon.",
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Failed to send message.",
     };
   }
 }

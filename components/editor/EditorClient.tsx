@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { Save, Eye } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Image from "next/image";
+import { Check, Eye, Loader2, Save, X } from "lucide-react";
 import TemplateSelector from "@/components/editor/TemplateSelector";
 import SectionEditor from "@/components/editor/SectionEditor";
 import LivePreview from "@/components/editor/LivePreview";
@@ -17,6 +18,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { savePortfolio, updateProfile } from "@/lib/actions";
+import { useCloudinaryUpload } from "@/hooks/useCloudinaryUpload";
+import { isValidUrl } from "@/lib/validation";
 import type {
   ExperienceData,
   PortfolioData,
@@ -49,9 +52,106 @@ export default function EditorClient({
   const [fontStyle, setFontStyle] = useState<string>(portfolio.fontStyle);
 
   const [profile, setProfile] = useState<UserData>(user);
+  const {
+    url: avatar,
+    setUrl: setAvatar,
+    uploading: avatarUploading,
+    uploadError: avatarUploadError,
+    handleUpload: handleAvatarUpload,
+  } = useCloudinaryUpload(user.avatar);
   const [message, setMessage] = useState<string | null>(null);
+  const [usernameStatus, setUsernameStatus] = useState<
+    "idle" | "checking" | "available" | "taken"
+  >("idle");
+  const [urlErrors, setUrlErrors] = useState<{
+    github?: string;
+    linkedin?: string;
+    twitter?: string;
+    website?: string;
+  }>({});
+  const usernameDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const [isSaving, startSaving] = useTransition();
   const [isSavingProfile, startProfileSave] = useTransition();
+
+  useEffect(() => {
+    setProfile((prev) => ({ ...prev, avatar }));
+  }, [avatar]);
+
+  useEffect(() => {
+    return () => {
+      if (usernameDebounceRef.current) {
+        clearTimeout(usernameDebounceRef.current);
+      }
+    };
+  }, []);
+
+  function handleSocialUrlBlur(
+    field: "github" | "linkedin" | "twitter" | "website",
+    value: string
+  ): void {
+    setUrlErrors((prev) => ({
+      ...prev,
+      [field]: isValidUrl(value) ? undefined : "Enter a valid URL.",
+    }));
+  }
+
+  function validateProfileUrls(formData: FormData): boolean {
+    const fields = ["github", "linkedin", "twitter", "website"] as const;
+    const nextErrors: {
+      github?: string;
+      linkedin?: string;
+      twitter?: string;
+      website?: string;
+    } = {};
+
+    for (const field of fields) {
+      const value = String(formData.get(field) ?? "");
+      if (!isValidUrl(value)) {
+        nextErrors[field] = "Enter a valid URL.";
+      }
+    }
+
+    setUrlErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
+  const hasUrlErrors = Boolean(
+    urlErrors.github ||
+      urlErrors.linkedin ||
+      urlErrors.twitter ||
+      urlErrors.website
+  );
+
+  function scheduleUsernameCheck(value: string): void {
+    if (usernameDebounceRef.current) {
+      clearTimeout(usernameDebounceRef.current);
+    }
+
+    if (!value.trim()) {
+      setUsernameStatus("idle");
+      return;
+    }
+
+    setUsernameStatus("checking");
+    usernameDebounceRef.current = setTimeout(() => {
+      void fetch(
+        `/api/user/check-username?username=${encodeURIComponent(value)}`
+      )
+        .then((response) => response.json())
+        .then((data: { available?: boolean }) => {
+          if (typeof data.available === "boolean") {
+            setUsernameStatus(data.available ? "available" : "taken");
+          } else {
+            setUsernameStatus("idle");
+          }
+        })
+        .catch(() => {
+          setUsernameStatus("idle");
+        });
+    }, 300);
+  }
 
   const previewData = useMemo(
     () => ({
@@ -95,8 +195,16 @@ export default function EditorClient({
   }
 
   function handleProfileSubmit(formData: FormData): void {
+    if (!validateProfileUrls(formData)) {
+      return;
+    }
+
+    formData.set("avatar", avatar);
     startProfileSave(async () => {
       const result = await updateProfile(formData);
+      if (result.success) {
+        setProfile((prev) => ({ ...prev, avatar }));
+      }
       setMessage(result.message);
     });
   }
@@ -115,6 +223,41 @@ export default function EditorClient({
           </CardHeader>
           <CardContent>
             <form action={handleProfileSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="avatarFile">Avatar</Label>
+                <div className="flex items-center gap-3">
+                  <div className="relative h-16 w-16 overflow-hidden rounded-full border bg-muted">
+                    {avatar ? (
+                      <Image
+                        src={avatar}
+                        alt="Avatar preview"
+                        fill
+                        sizes="64px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                        None
+                      </span>
+                    )}
+                  </div>
+                  <Input
+                    id="avatarFile"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarUpload}
+                    disabled={avatarUploading}
+                    className="max-w-[220px]"
+                  />
+                  {avatarUploading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : null}
+                </div>
+                {avatarUploadError ? (
+                  <p className="text-sm text-destructive">{avatarUploadError}</p>
+                ) : null}
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="name">Name</Label>
@@ -137,14 +280,31 @@ export default function EditorClient({
                     id="username"
                     name="username"
                     defaultValue={profile.username}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const value = event.target.value;
                       setProfile((prev) => ({
                         ...prev,
-                        username: event.target.value,
-                      }))
-                    }
+                        username: value,
+                      }));
+                      scheduleUsernameCheck(value);
+                    }}
                     required
                   />
+                  {usernameStatus === "checking" ? (
+                    <p className="text-sm text-muted-foreground">Checking...</p>
+                  ) : null}
+                  {usernameStatus === "available" ? (
+                    <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                      <Check className="h-3.5 w-3.5" />
+                      available
+                    </p>
+                  ) : null}
+                  {usernameStatus === "taken" ? (
+                    <p className="flex items-center gap-1 text-sm text-destructive">
+                      <X className="h-3.5 w-3.5" />
+                      already taken
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -194,7 +354,13 @@ export default function EditorClient({
                         },
                       }))
                     }
+                    onBlur={(event) =>
+                      handleSocialUrlBlur("github", event.target.value)
+                    }
                   />
+                  {urlErrors.github ? (
+                    <p className="text-sm text-destructive">{urlErrors.github}</p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="linkedin">LinkedIn URL</Label>
@@ -211,7 +377,15 @@ export default function EditorClient({
                         },
                       }))
                     }
+                    onBlur={(event) =>
+                      handleSocialUrlBlur("linkedin", event.target.value)
+                    }
                   />
+                  {urlErrors.linkedin ? (
+                    <p className="text-sm text-destructive">
+                      {urlErrors.linkedin}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="twitter">Twitter URL</Label>
@@ -228,7 +402,15 @@ export default function EditorClient({
                         },
                       }))
                     }
+                    onBlur={(event) =>
+                      handleSocialUrlBlur("twitter", event.target.value)
+                    }
                   />
+                  {urlErrors.twitter ? (
+                    <p className="text-sm text-destructive">
+                      {urlErrors.twitter}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="website">Website URL</Label>
@@ -245,11 +427,19 @@ export default function EditorClient({
                         },
                       }))
                     }
+                    onBlur={(event) =>
+                      handleSocialUrlBlur("website", event.target.value)
+                    }
                   />
+                  {urlErrors.website ? (
+                    <p className="text-sm text-destructive">
+                      {urlErrors.website}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
-              <Button type="submit" disabled={isSavingProfile}>
+              <Button type="submit" disabled={isSavingProfile || hasUrlErrors}>
                 {isSavingProfile ? "Saving..." : "Save profile"}
               </Button>
             </form>
@@ -264,7 +454,12 @@ export default function EditorClient({
             <CardDescription>Pick a look for your portfolio.</CardDescription>
           </CardHeader>
           <CardContent>
-            <TemplateSelector value={templateId} onChange={setTemplateId} />
+            <TemplateSelector
+              templateId={templateId}
+              colorScheme={colorScheme}
+              onTemplateChange={setTemplateId}
+              onColorSchemeChange={setColorScheme}
+            />
           </CardContent>
         </Card>
 
@@ -280,9 +475,8 @@ export default function EditorClient({
           <CardContent className="space-y-4">
             <SectionEditor sections={sections} onToggle={toggleSection} />
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="fontStyle">Font style</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="fontStyle">Font style</Label>
                 <select
                   id="fontStyle"
                   value={fontStyle}
@@ -294,20 +488,6 @@ export default function EditorClient({
                   <option value="mono">Mono</option>
                 </select>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="colorScheme">Color scheme</Label>
-                <select
-                  id="colorScheme"
-                  value={colorScheme}
-                  onChange={(event) => setColorScheme(event.target.value)}
-                  className="flex h-10 w-full rounded-md border border-white/15 bg-transparent px-3 py-2 text-sm"
-                >
-                  <option value="default">Default</option>
-                  <option value="ocean">Ocean</option>
-                  <option value="sunset">Sunset</option>
-                </select>
-              </div>
-            </div>
 
             <div className="flex items-center gap-3">
               <Button onClick={handleSaveDesign} disabled={isSaving}>

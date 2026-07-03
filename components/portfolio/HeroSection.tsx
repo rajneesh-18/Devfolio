@@ -8,35 +8,16 @@ interface HeroSectionProps {
   variant: TemplateId;
 }
 
-const themes: Record<
-  TemplateId,
-  { name: string; bio: string; meta: string; icon: string }
-> = {
-  minimal: {
-    name: "text-foreground",
-    bio: "text-muted-foreground",
-    meta: "text-muted-foreground",
-    icon: "text-muted-foreground hover:text-foreground",
-  },
-  darkpro: {
-    name: "text-white",
-    bio: "text-gray-400",
-    meta: "text-emerald-400",
-    icon: "text-gray-400 hover:text-emerald-400",
-  },
-  gradient: {
-    name: "text-white",
-    bio: "text-white/90",
-    meta: "text-white/80",
-    icon: "text-white/80 hover:text-white",
-  },
+const monoVariants: Partial<Record<TemplateId, boolean>> = {
+  darkpro: true,
+  timeline: true,
 };
 
 export default function HeroSection({
   user,
   variant,
 }: HeroSectionProps): React.JSX.Element {
-  const theme = themes[variant];
+  const isMono = monoVariants[variant] ?? false;
   const socials = [
     { url: user.socialLinks.github, Icon: Github, label: "GitHub" },
     { url: user.socialLinks.linkedin, Icon: Linkedin, label: "LinkedIn" },
@@ -52,33 +33,43 @@ export default function HeroSection({
           alt={user.name}
           width={120}
           height={120}
-          className="rounded-full border-4 border-white/20 shadow-lg"
+          className="rounded-full border-4 border-[color:var(--df-accent)]/30 shadow-lg"
         />
       ) : (
-        <div
-          className={cn(
-            "flex h-28 w-28 items-center justify-center rounded-full text-4xl font-bold",
-            variant === "minimal"
-              ? "bg-muted text-foreground"
-              : "bg-white/20 text-white"
-          )}
-        >
+        <div className="flex h-28 w-28 items-center justify-center rounded-full bg-[var(--df-surface)] text-4xl font-bold text-[var(--df-accent)]">
           {user.name.charAt(0).toUpperCase()}
         </div>
       )}
 
-      <h1 className={cn("mt-6 text-4xl font-extrabold sm:text-5xl", theme.name)}>
+      <h1
+        className={cn(
+          "mt-6 text-4xl font-extrabold text-[var(--df-text)] sm:text-5xl",
+          isMono && "font-mono"
+        )}
+      >
         {user.name}
       </h1>
 
       {user.location ? (
-        <p className={cn("mt-2 inline-flex items-center gap-1 text-sm", theme.meta)}>
+        <p
+          className={cn(
+            "mt-2 inline-flex items-center gap-1 text-sm text-[var(--df-muted)]",
+            isMono && "font-mono"
+          )}
+        >
           <MapPin className="h-4 w-4" /> {user.location}
         </p>
       ) : null}
 
       {user.bio ? (
-        <p className={cn("mt-4 max-w-2xl text-lg", theme.bio)}>{user.bio}</p>
+        <p
+          className={cn(
+            "mt-4 max-w-2xl text-lg text-[var(--df-muted)]",
+            isMono && "font-mono"
+          )}
+        >
+          {user.bio}
+        </p>
       ) : null}
 
       {socials.length > 0 ? (
@@ -90,7 +81,7 @@ export default function HeroSection({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={label}
-              className={cn("transition-colors", theme.icon)}
+              className="text-[var(--df-muted)] transition-colors hover:text-[var(--df-accent)]"
             >
               <Icon className="h-6 w-6" />
             </a>

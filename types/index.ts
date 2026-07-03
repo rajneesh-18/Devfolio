@@ -1,4 +1,18 @@
-export type TemplateId = "minimal" | "darkpro" | "gradient";
+export type TemplateId =
+  | "minimal"
+  | "darkpro"
+  | "gradient"
+  | "sidebar"
+  | "timeline"
+  | "grid";
+
+export type ColorSchemeId =
+  | "default"
+  | "ocean"
+  | "sunset"
+  | "forest"
+  | "rose"
+  | "midnight";
 
 export type SkillCategory = "Frontend" | "Backend" | "Tools";
 
@@ -19,6 +33,7 @@ export interface Skill {
   name: string;
   category: SkillCategory;
   level: SkillLevel;
+  order: number;
 }
 
 export interface PortfolioSections {

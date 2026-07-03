@@ -1,8 +1,6 @@
 "use client";
 
-import MinimalTemplate from "@/components/portfolio/templates/MinimalTemplate";
-import DarkProTemplate from "@/components/portfolio/templates/DarkProTemplate";
-import GradientTemplate from "@/components/portfolio/templates/GradientTemplate";
+import { TEMPLATE_REGISTRY } from "@/components/portfolio/templateRegistry";
 import type { PublicPortfolio } from "@/types";
 
 interface LivePreviewProps {
@@ -12,13 +10,8 @@ interface LivePreviewProps {
 export default function LivePreview({
   data,
 }: LivePreviewProps): React.JSX.Element {
-  const templates = {
-    minimal: MinimalTemplate,
-    darkpro: DarkProTemplate,
-    gradient: GradientTemplate,
-  } as const;
-
-  const Template = templates[data.portfolio.templateId];
+  const Template =
+    TEMPLATE_REGISTRY[data.portfolio.templateId] ?? TEMPLATE_REGISTRY.minimal;
 
   return (
     <div className="overflow-hidden rounded-lg border border-white/10 bg-white shadow-inner">

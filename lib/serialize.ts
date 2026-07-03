@@ -26,10 +26,11 @@ export function serializeUser(user: IUser): UserData {
       twitter: user.socialLinks?.twitter ?? "",
       website: user.socialLinks?.website ?? "",
     },
-    skills: (user.skills ?? []).map((skill) => ({
+    skills: (user.skills ?? []).map((skill, index) => ({
       name: skill.name,
       category: skill.category,
       level: skill.level,
+      order: skill.order ?? index,
     })),
     createdAt: user.createdAt?.toISOString() ?? new Date().toISOString(),
   };

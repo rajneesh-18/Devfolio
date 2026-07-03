@@ -30,7 +30,7 @@ const PortfolioSchema = new Schema<IPortfolio>(
     },
     templateId: {
       type: String,
-      enum: ["minimal", "darkpro", "gradient"],
+      enum: ["minimal", "darkpro", "gradient", "sidebar", "timeline", "grid"],
       default: "minimal",
     },
     isPublished: { type: Boolean, default: false },

@@ -38,15 +38,15 @@ import {
   toggleFeatured,
   updateProject,
 } from "@/lib/actions";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { useCloudinaryUpload } from "@/hooks/useCloudinaryUpload";
+import { isValidUrl } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import type { ProjectData } from "@/types";
 
 interface ProjectsClientProps {
   initialProjects: ProjectData[];
 }
-
-const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-const UPLOAD_PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
 export default function ProjectsClient({
   initialProjects,
@@ -55,10 +55,47 @@ export default function ProjectsClient({
   const [projects, setProjects] = useState<ProjectData[]>(initialProjects);
   const [dialogOpen, setDialogOpen] = useState<boolean>(false);
   const [editing, setEditing] = useState<ProjectData | null>(null);
-  const [thumbnail, setThumbnail] = useState<string>("");
-  const [uploading, setUploading] = useState<boolean>(false);
+  const {
+    url: thumbnail,
+    setUrl: setThumbnail,
+    uploading,
+    uploadError,
+    handleUpload,
+  } = useCloudinaryUpload();
   const [error, setError] = useState<string | null>(null);
+  const [urlErrors, setUrlErrors] = useState<{
+    githubUrl?: string;
+    liveUrl?: string;
+  }>({});
   const [isPending, startTransition] = useTransition();
+
+  function validateProjectUrls(formData: FormData): boolean {
+    const githubUrl = String(formData.get("githubUrl") ?? "");
+    const liveUrl = String(formData.get("liveUrl") ?? "");
+    const nextErrors: { githubUrl?: string; liveUrl?: string } = {};
+
+    if (!isValidUrl(githubUrl)) {
+      nextErrors.githubUrl = "Enter a valid URL.";
+    }
+    if (!isValidUrl(liveUrl)) {
+      nextErrors.liveUrl = "Enter a valid URL.";
+    }
+
+    setUrlErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
+  function handleUrlBlur(
+    field: "githubUrl" | "liveUrl",
+    value: string
+  ): void {
+    setUrlErrors((prev) => ({
+      ...prev,
+      [field]: isValidUrl(value) ? undefined : "Enter a valid URL.",
+    }));
+  }
+
+  const hasUrlErrors = Boolean(urlErrors.githubUrl || urlErrors.liveUrl);
 
   useEffect(() => {
     setProjects(initialProjects);
@@ -68,6 +105,7 @@ export default function ProjectsClient({
     setEditing(null);
     setThumbnail("");
     setError(null);
+    setUrlErrors({});
     setDialogOpen(true);
   }
 
@@ -75,46 +113,15 @@ export default function ProjectsClient({
     setEditing(project);
     setThumbnail(project.thumbnail);
     setError(null);
+    setUrlErrors({});
     setDialogOpen(true);
   }
 
-  async function handleUpload(
-    event: React.ChangeEvent<HTMLInputElement>
-  ): Promise<void> {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-    if (!CLOUD_NAME || !UPLOAD_PRESET) {
-      setError(
-        "Cloudinary is not configured. Set NEXT_PUBLIC_CLOUDINARY_* env vars."
-      );
-      return;
-    }
-
-    setUploading(true);
-    setError(null);
-    try {
-      const body = new FormData();
-      body.append("file", file);
-      body.append("upload_preset", UPLOAD_PRESET);
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-        { method: "POST", body }
-      );
-      if (!response.ok) {
-        throw new Error("Upload failed.");
-      }
-      const json = (await response.json()) as { secure_url: string };
-      setThumbnail(json.secure_url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed.");
-    } finally {
-      setUploading(false);
-    }
-  }
-
   function handleSubmit(formData: FormData): void {
+    if (!validateProjectUrls(formData)) {
+      return;
+    }
+
     formData.set("thumbnail", thumbnail);
     startTransition(async () => {
       const result = editing
@@ -212,7 +219,15 @@ export default function ProjectsClient({
                     id="githubUrl"
                     name="githubUrl"
                     defaultValue={editing?.githubUrl ?? ""}
+                    onBlur={(event) =>
+                      handleUrlBlur("githubUrl", event.target.value)
+                    }
                   />
+                  {urlErrors.githubUrl ? (
+                    <p className="text-sm text-destructive">
+                      {urlErrors.githubUrl}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="liveUrl">Live URL</Label>
@@ -220,7 +235,15 @@ export default function ProjectsClient({
                     id="liveUrl"
                     name="liveUrl"
                     defaultValue={editing?.liveUrl ?? ""}
+                    onBlur={(event) =>
+                      handleUrlBlur("liveUrl", event.target.value)
+                    }
                   />
+                  {urlErrors.liveUrl ? (
+                    <p className="text-sm text-destructive">
+                      {urlErrors.liveUrl}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -266,11 +289,13 @@ export default function ProjectsClient({
                 Mark as featured
               </label>
 
-              {error ? (
-                <p className="text-sm text-destructive">{error}</p>
+              {error || uploadError ? (
+                <p className="text-sm text-destructive">
+                  {error ?? uploadError}
+                </p>
               ) : null}
 
-              <Button type="submit" disabled={isPending || uploading}>
+              <Button type="submit" disabled={isPending || uploading || hasUrlErrors}>
                 {isPending ? "Saving..." : "Save project"}
               </Button>
             </form>
@@ -401,14 +426,24 @@ export default function ProjectsClient({
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleDelete(project.id)}
-                            aria-label="Delete"
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                          <ConfirmDialog
+                            trigger={
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label="Delete"
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            }
+                            title="Delete project?"
+                            description={`"${project.title}" will be permanently removed from your portfolio.`}
+                            confirmLabel="Delete project"
+                            destructive
+                            onConfirm={async () => {
+                              handleDelete(project.id);
+                            }}
+                          />
                         </div>
                       </div>
                     )}
