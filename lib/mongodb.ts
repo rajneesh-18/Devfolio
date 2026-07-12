@@ -27,7 +27,7 @@ export async function connectToDatabase(): Promise<Mongoose> {
   const MONGODB_URI = process.env.MONGODB_URI;
   if (!MONGODB_URI) {
     throw new Error(
-      "Please define the MONGODB_URI environment variable (.env.local locally, or Netlify → Site configuration → Environment variables in production)."
+      "Please define the MONGODB_URI environment variable (.env.local locally, or Vercel → Project Settings → Environment Variables in production)."
     );
   }
 
