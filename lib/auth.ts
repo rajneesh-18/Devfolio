@@ -36,6 +36,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
+    error: "/login",
   },
   callbacks: {
     async signIn({ user }) {
@@ -43,40 +44,45 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return false;
       }
 
-      // Lazy-load DB + model so the Edge middleware bundle stays clean.
-      const { connectToDatabase } = await import("@/lib/mongodb");
-      const { default: User } = await import("@/models/User");
+      try {
+        // Lazy-load DB + model so the Edge middleware bundle stays clean.
+        const { connectToDatabase } = await import("@/lib/mongodb");
+        const { default: User } = await import("@/models/User");
 
-      await connectToDatabase();
+        await connectToDatabase();
 
-      const existing = await User.findOne({ email: user.email });
-      if (!existing) {
-        const base = slugify(
-          user.name ?? user.email.split("@")[0] ?? "user"
-        );
-        let username = base || `user-${Date.now().toString(36)}`;
+        const existing = await User.findOne({ email: user.email });
+        if (!existing) {
+          const base = slugify(
+            user.name ?? user.email.split("@")[0] ?? "user"
+          );
+          let username = base || `user-${Date.now().toString(36)}`;
 
-        // Guarantee a unique username.
-        let suffix = 0;
-        // eslint-disable-next-line no-await-in-loop
-        while (await User.findOne({ username })) {
-          suffix += 1;
-          username = `${base}-${suffix}`;
+          // Guarantee a unique username.
+          let suffix = 0;
+          // eslint-disable-next-line no-await-in-loop
+          while (await User.findOne({ username })) {
+            suffix += 1;
+            username = `${base}-${suffix}`;
+          }
+
+          await User.create({
+            name: user.name ?? "Developer",
+            email: user.email,
+            avatar: user.image ?? "",
+            username,
+            bio: "",
+            location: "",
+            socialLinks: { github: "", linkedin: "", twitter: "", website: "" },
+            skills: [],
+          });
         }
 
-        await User.create({
-          name: user.name ?? "Developer",
-          email: user.email,
-          avatar: user.image ?? "",
-          username,
-          bio: "",
-          location: "",
-          socialLinks: { github: "", linkedin: "", twitter: "", website: "" },
-          skills: [],
-        });
+        return true;
+      } catch (error) {
+        console.error("Sign-in database error:", error);
+        return false;
       }
-
-      return true;
     },
     async jwt({ token, user }) {
       // On the first call (sign-in) or when the username is missing, hydrate

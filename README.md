@@ -44,45 +44,55 @@ See `.env.example` for the full list. Required keys:
 | `CLOUDINARY_*` | Server-side Cloudinary API |
 | `NEXT_PUBLIC_CLOUDINARY_*` | Browser image uploads (unsigned preset) |
 
-## Deploy to Vercel
+## Deploy to Netlify
 
-### 1. Import the GitHub repo
+Netlify detects Next.js automatically (OpenNext adapter). This repo includes `netlify.toml` and `.nvmrc` (Node 20).
 
-1. Go to [vercel.com/new](https://vercel.com/new).
-2. Import **rajneesh-18/Devfolio**.
-3. Framework preset: **Next.js** (auto-detected).
-4. Root directory: `./` (default).
+### 1. Push and import the GitHub repo
+
+1. Push your latest code to GitHub (`https://github.com/rajneesh-18/Devfolio`).
+2. Go to [app.netlify.com](https://app.netlify.com) → **Add new site** → **Import an existing project**.
+3. Choose **GitHub** and select **Devfolio**.
+4. Build settings (usually auto-filled from `netlify.toml`):
+   - **Build command:** `npm run build`
+   - **Publish directory:** `.next`
+   - **Node version:** `20`
 
 ### 2. Add environment variables
 
-In **Project → Settings → Environment Variables**, add every key from `.env.example` with your production values.
+In **Site configuration → Environment variables**, add every key from `.env.example` with production values.
 
-Set `NEXTAUTH_URL` to your Vercel URL, e.g. `https://devfolio.vercel.app` (update after first deploy if the domain differs).
+After the first deploy, set these to your Netlify URL (e.g. `https://your-site.netlify.app`):
 
-Apply variables to **Production**, **Preview**, and **Development**.
+- `NEXTAUTH_URL`
+- `AUTH_URL` (same value)
+
+Scopes: **Production** (and **Deploy Previews** if you want OAuth on preview URLs).
 
 ### 3. MongoDB Atlas
 
-- Allow Vercel’s dynamic IPs: **Network Access → Add IP Address → Allow Access from Anywhere** (`0.0.0.0/0`), or use Atlas **Vercel integration**.
+- Allow Netlify’s outbound IPs: **Network Access → Add IP Address → Allow Access from Anywhere** (`0.0.0.0/0`).
 - Confirm the database user and `devfolio` database name in `MONGODB_URI`.
 
 ### 4. OAuth callback URLs
 
-After you know your production domain, add these redirect URIs:
+After you know your Netlify domain, add these redirect URIs:
 
 **Google Cloud Console** → OAuth client → Authorized redirect URIs:
 
 ```
-https://<your-domain>/api/auth/callback/google
+https://<your-site>.netlify.app/api/auth/callback/google
 ```
 
 **GitHub** → OAuth App → Authorization callback URL:
 
 ```
-https://<your-domain>/api/auth/callback/github
+https://<your-site>.netlify.app/api/auth/callback/github
 ```
 
-Also add `https://<your-domain>` to Google **Authorized JavaScript origins** if required.
+Also add `https://<your-site>.netlify.app` to Google **Authorized JavaScript origins**.
+
+If you later attach a custom domain, add matching callback URLs for that domain too.
 
 ### 5. Cloudinary
 
@@ -91,7 +101,7 @@ Also add `https://<your-domain>` to Google **Authorized JavaScript origins** if 
 
 ### 6. Deploy
 
-Click **Deploy**. Vercel runs `next build` automatically.
+Click **Deploy site**. Netlify runs `npm run build` and serves the Next.js app (SSR, API routes, middleware).
 
 Verify after deploy:
 
@@ -102,11 +112,11 @@ Verify after deploy:
 ### CLI deploy (optional)
 
 ```bash
-npm i -g vercel
-vercel login
-vercel link
-vercel env pull .env.local   # optional: sync env from Vercel
-vercel --prod
+npm i -g netlify-cli
+netlify login
+netlify init          # link the site (or netlify link)
+netlify env:import .env.local   # optional: sync env vars
+netlify deploy --prod
 ```
 
 ## Scripts
